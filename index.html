@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>离散分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1"></script>
+    <style>
+        :root {
+            --tm-bg: #11141a;
+            --tm-panel: #1a1f2c;
+            --tm-text: #ffffff;
+            --tm-accent: #ff5a00; /* TrackMan 经典橙 */
+            --tm-border: #2d3548;
+        }
+
+        /* 锁定页面高度为100%视窗高度，禁止全屏滚动 */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--tm-bg);
+            color: var(--tm-text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            padding: 15px 20px;
+        }
+
+        /* 顶部导航控制头部区域 */
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-shrink: 0; /* 顶栏不参与挤压 */
+        }
+
+        /* 居中且带字距的橙色大标题 */
+        .top-header h1 {
+            color: var(--tm-accent); 
+            font-weight: 700;
+            font-size: 22px;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 6px; 
+            flex: 1;
+            text-align: center;
+            padding-left: 200px; 
+        }
+
+        /* 右侧球员和日期容器 */
+        .meta-container {
+            display: flex;
+            gap: 15px;
+            background: var(--tm-panel);
+            border: 1px solid var(--tm-border);
+            padding: 6px 12px;
+            border-radius: 6px;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #8a94a6;
+        }
+
+        .meta-item input {
+            background: var(--tm-bg);
+            border: 1px solid var(--tm-border);
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 13px;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        .meta-item input:focus {
+            border-color: var(--tm-accent);
+        }
+
+        /* 日历专属美化 */
+        .meta-item input[type="date"] {
+            cursor: pointer;
+            color-scheme: dark; 
+        }
+
+        /* 主容器 */
+        .container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 15px;
+            min-height: 0; 
+        }
+
+        .panel {
+            background: var(--tm-panel);
+            border: 1px solid var(--tm-border);
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        /* 左侧输入面板内部排版 */
+        .input-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--tm-border);
+            padding-bottom: 5px;
+            margin: 0 0 10px 0;
+            flex-shrink: 0;
+        }
+
+        .input-header h3 { 
+            margin: 0; 
+            color: var(--tm-accent); 
+            font-size: 15px;
+        }
+
+        /* 球杆选择下拉框样式 */
+        .club-select {
+            background: var(--tm-bg);
+            color: #fff;
+            border: 1px solid var(--tm-accent);
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 13px;
+            font-weight: bold;
+            outline: none;
+            cursor: pointer;
+        }
+        .club-select option {
+            background: var(--tm-panel);
+            color: #fff;
+        }
+
+        /* 表格包裹层：允许垂直滑动并设置暗色滑动条 */
+        .table-wrapper {
+            flex: 1 1 auto;
+            overflow-y: auto; /* 开启垂直滚动条 */
+            overflow-x: hidden;
+            margin-bottom: 10px;
+            padding-right: 4px; /* 为滚动条预留距离 */
+        }
+
+        /* 滚动条美化 */
+        .table-wrapper::-webkit-scrollbar {
+            width: 6px;
+        }
+        .table-wrapper::-webkit-scrollbar-track {
+            background: var(--tm-bg);
+            border-radius: 3px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: var(--tm-border);
+            border-radius: 3px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: var(--tm-accent);
+        }
+
+        .input-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .input-table th {
+            text-align: center;
+            padding: 6px 4px;
+            font-size: 12px;
+            color: #8a94a6;
+            background: var(--tm-panel);
+            border-bottom: 1px solid var(--tm-border);
+            position: sticky; /* 表头置顶固定 */
+            top: 0;
+            z-index: 2;
+        }
+        .input-table td {
+            padding: 3px;
+            border-bottom: 1px solid rgba(45, 53, 72, 0.4);
+        }
+        .input-table input {
+            width: 100%;
+            background: var(--tm-bg);
+            border: 1px solid var(--tm-border);
+            color: #fff;
+            padding: 4px;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 12px;
+            text-align: center;
+        }
+        .input-table input:focus {
+            border-color: var(--tm-accent);
+            outline: none;
+        }
+        .shot-num {
+            color: #8a94a6;
+            font-weight: bold;
+            text-align: center;
+            font-size: 12px;
+        }
+        
+        button {
+            width: 100%;
+            background: var(--tm-accent);
+            color: white;
+            border: none;
+            padding: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+        button:hover { background: #e04f00; }
+
+        /* 统计数据标题 */
+        .stats-header {
+            margin: 10px 0 6px 0;
+            color: var(--tm-accent);
+            font-size: 14px;
+            border-bottom: 1px solid var(--tm-border);
+            padding-bottom: 4px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        /* 统计数据面板 - 十字形布局 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, auto);
+            grid-template-areas: 
+                ".       max-carry ."
+                "max-left avg      max-right"
+                ".       min-carry .";
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .stat-box {
+            background: var(--tm-bg);
+            padding: 4px;
+            border-radius: 4px;
+            border: 1px solid var(--tm-border);
+            text-align: center;
+        }
+        .stat-box.area-max-carry { grid-area: max-carry; }
+        .stat-box.area-min-carry { grid-area: min-carry; }
+        .stat-box.area-max-left  { grid-area: max-left; }
+        .stat-box.area-max-right { grid-area: max-right; }
+        .stat-box.area-avg       { grid-area: avg; border-color: rgba(255, 90, 0, 0.4); }
+
+        .stat-box span { display: block; font-size: 10px; color: #888; }
+        .stat-box strong { font-size: 12px; color: #fff; }
+        .stat-box.area-avg strong { color: var(--tm-accent); }
+
+        /* 右侧图表区自适应 */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 100%; 
+        }
+        
+        #dispersionChart {
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-header">
+        <h1>离 散 分 析 系 统</h1>
+        
+        <div class="meta-container">
+            <div class="meta-item">
+                <label for="playerName">球员:</label>
+                <input type="text" id="playerName" placeholder="输入姓名" style="width: 100px;">
+            </div>
+            <div class="meta-item">
+                <label for="testDate">日期:</label>
+                <input type="date" id="testDate">
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="panel input-section">
+            <div class="input-header">
+                <h3>数据输入</h3>
+                <select id="clubSelect" class="club-select" onchange="updateChart()">
+                    <option value="Driver">Driver</option>
+                    <option value="3W">3W</option>
+                    <option value="5W">5W</option>
+                    <option value="4I">4I</option>
+                    <option value="5I">5I</option>
+                    <option value="6I">6I</option>
+                    <option value="7I" selected>7I</option>
+                    <option value="8I">8I</option>
+                    <option value="9I">9I</option>
+                    <option value="P">P</option>
+                    <option value="50">50</option>
+                    <option value="54">54</option>
+                    <option value="58">58</option>
+                </select>
+            </div>
+            
+            <div class="table-wrapper">
+                <table class="input-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">球号</th>
+                            <th style="width: 40%;">Carry (YDS)</th>
+                            <th style="width: 40%;">Offline (YDS)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shotInputs">
+                        <tr><td class="shot-num">1</td><td><input type="number" step="any" class="carry-in" value="155"></td><td><input type="number" step="any" class="offline-in" value="-4"></td></tr>
+                        <tr><td class="shot-num">2</td><td><input type="number" step="any" class="carry-in" value="162"></td><td><input type="number" step="any" class="offline-in" value="8"></td></tr>
+                        <tr><td class="shot-num">3</td><td><input type="number" step="any" class="carry-in" value="158"></td><td><input type="number" step="any" class="offline-in" value="2"></td></tr>
+                        <tr><td class="shot-num">4</td><td><input type="number" step="any" class="carry-in" value="149"></td><td><input type="number" step="any" class="offline-in" value="-12"></td></tr>
+                        <tr><td class="shot-num">5</td><td><input type="number" step="any" class="carry-in" value="165"></td><td><input type="number" step="any" class="offline-in" value="5"></td></tr>
+                        <tr><td class="shot-num">6</td><td><input type="number" step="any" class="carry-in" value="153"></td><td><input type="number" step="any" class="offline-in" value="-2"></td></tr>
+                        <tr><td class="shot-num">7</td><td><input type="number" step="any" class="carry-in" value="160"></td><td><input type="number" step="any" class="offline-in" value="12"></td></tr>
+                        <tr><td class="shot-num">8</td><td><input type="number" step="any" class="carry-in" value="157"></td><td><input type="number" step="any" class="offline-in" value="-1"></td></tr>
+                        <tr><td class="shot-num">9</td><td><input type="number" step="any" class="carry-in" value="161"></td><td><input type="number" step="any" class="offline-in" value="6"></td></tr>
+                        <tr><td class="shot-num">10</td><td><input type="number" step="any" class="carry-in" value="150"></td><td><input type="number" step="any" class="offline-in" value="-8"></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <button onclick="updateChart()">更新散布图</button>
+
+            <div id="statsTitle" class="stats-header">数据统计</div>
+            <!-- 十字形数据统计面板 -->
+            <div class="stats-grid">
+                <div class="stat-box area-max-carry"><span>上限 Carry</span><strong id="maxCarry">-</strong></div>
+                <div class="stat-box area-max-left"><span>左偏差 Max</span><strong id="maxLeft">-</strong></div>
+                <div class="stat-box area-avg"><span>平均 (Carry/Off)</span><strong id="avgVal">-</strong></div>
+                <div class="stat-box area-max-right"><span>右偏差 Max</span><strong id="maxRight">-</strong></div>
+                <div class="stat-box area-min-carry"><span>下限 Carry</span><strong id="minCarry">-</strong></div>
+            </div>
+        </div>
+
+        <div class="panel chart-container">
+            <canvas id="dispersionChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        let myChart = null;
+
+        window.onload = function() {
+            // 自动将日期输入框的默认值设置为今天
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('testDate').value = today;
+            
+            updateChart();
+        };
+
+        function updateChart() {
+            const points = [];
+            const carryInputs = document.querySelectorAll('.carry-in');
+            const offlineInputs = document.querySelectorAll('.offline-in');
+            const selectedClub = document.getElementById('clubSelect').value;
+            
+            document.getElementById('statsTitle').innerText = `数据统计 (${selectedClub})`;
+
+            let totalCarry = 0, totalOffline = 0;
+            
+            for (let i = 0; i < 10; i++) {
+                const carryVal = carryInputs[i].value.trim();
+                const offlineVal = offlineInputs[i].value.trim();
+                
+                if (carryVal !== '' && offlineVal !== '') {
+                    const carry = parseFloat(carryVal);
+                    const offline = parseFloat(offlineVal);
+                    
+                    if (!isNaN(carry) && !isNaN(offline)) {
+                        points.push({ x: offline, y: carry });
+                        totalCarry += carry;
+                        totalOffline += offline;
+                    }
+                }
+            }
+
+            if (points.length < 3) {
+                alert("请至少输入3球的有效数据以计算生成离散椭圆！");
+                return;
+            }
+
+            const n = points.length;
+            const avgCarry = totalCarry / n;
+            const avgOffline = totalOffline / n;
+
+            // 计算上限、下限、最左、最右
+            const carries = points.map(p => p.y);
+            const offlines = points.map(p => p.x);
+
+            const maxCarry = Math.max(...carries);
+            const minCarry = Math.min(...carries);
+            const minOffline = Math.min(...offlines); // 负值越小越靠左
+            const maxOffline = Math.max(...offlines); // 正值越大越靠右
+
+            let varCarry = 0, varOffline = 0, covar = 0;
+            points.forEach(p => {
+                varCarry += Math.pow(p.y - avgCarry, 2);
+                varOffline += Math.pow(p.x - avgOffline, 2);
+                covar += (p.x - avgOffline) * (p.y - avgCarry);
+            });
+            
+            covar = covar / (n - 1);
+
+            // 更新十字面板数据
+            document.getElementById('maxCarry').innerText = maxCarry.toFixed(1) + " YDS";
+            document.getElementById('minCarry').innerText = minCarry.toFixed(1) + " YDS";
+            document.getElementById('maxLeft').innerText = (minOffline <= 0 ? "L " + Math.abs(minOffline).toFixed(1) : "R " + minOffline.toFixed(1)) + " YDS";
+            document.getElementById('maxRight').innerText = (maxOffline >= 0 ? "R " + maxOffline.toFixed(1) : "L " + Math.abs(maxOffline).toFixed(1)) + " YDS";
+            
+            const avgOffStr = (avgOffline >= 0 ? "R" : "L") + Math.abs(avgOffline).toFixed(1);
+            document.getElementById('avgVal').innerText = `${avgCarry.toFixed(1)} / ${avgOffStr}`;
+
+            const confidenceScale = 2.447; 
+            const ellipsePoints = [];
+            
+            const trace = varOffline / (n-1) + varCarry / (n-1);
+            const det = (varOffline / (n-1)) * (varCarry / (n-1)) - covar * covar;
+            const lambda1 = trace / 2 + Math.sqrt(Math.pow(trace, 2) / 4 - det);
+            const lambda2 = trace / 2 - Math.sqrt(Math.pow(trace, 2) / 4 - det);
+            
+            const a = Math.sqrt(Math.max(0, lambda1)) * confidenceScale; 
+            const b = Math.sqrt(Math.max(0, lambda2)) * confidenceScale; 
+
+            let theta = 0;
+            if (covar !== 0) {
+                theta = Math.atan2(lambda1 - varOffline/(n-1), covar);
+            }
+
+            for (let i = 0; i <= 360; i += 5) {
+                const rad = (i * Math.PI) / 180;
+                const x0 = a * Math.cos(rad);
+                const y0 = b * Math.sin(rad);
+                const x = avgOffline + x0 * Math.cos(theta) - y0 * Math.sin(theta);
+                const y = avgCarry + x0 * Math.sin(theta) + y0 * Math.cos(theta);
+                ellipsePoints.push({ x: x, y: y });
+            }
+
+            const maxOfflineAbs = Math.max(...points.map(p => Math.abs(p.x)), 15);
+            const xRange = Math.ceil(maxOfflineAbs / 5) * 5 + 5; 
+            const yMin = Math.floor((Math.min(...carries) - 15) / 10) * 10;
+            const yMax = Math.ceil((Math.max(...carries) + 15) / 10) * 10;
+
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const ctx = document.getElementById('dispersionChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: `${selectedClub} 击球落点 (Shots)`,
+                            data: points,
+                            backgroundColor: '#ff5a00',
+                            borderColor: '#ffffff',
+                            borderWidth: 1.5,
+                            pointRadius: 6,
+                            pointHoverRadius: 8,
+                            zIndex: 10
+                        },
+                        {
+                            label: '95% 离散范围椭圆',
+                            data: ellipsePoints,
+                            showLine: true,
+                            fill: true,
+                            backgroundColor: 'rgba(255, 90, 0, 0.05)',
+                            borderColor: 'rgba(255, 90, 0, 0.75)',
+                            borderWidth: 2,
+                            pointRadius: 0, 
+                            borderDash: [5, 5], 
+                            zIndex: 5
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#fff', font: { size: 13 } }
+                        },
+                        annotation: {
+                            annotations: {
+                                lineX: {
+                                    type: 'line',
+                                    xMin: avgOffline,
+                                    xMax: avgOffline,
+                                    borderColor: 'rgba(255,255,255,0.18)',
+                                    borderWidth: 1,
+                                    borderDash: [5, 5]
+                                },
+                                lineY: {
+                                    type: 'line',
+                                    yMin: avgCarry,
+                                    yMax: avgCarry,
+                                    borderColor: 'rgba(255,255,255,0.18)',
+                                    borderWidth: 1,
+                                    borderDash: [5, 5]
+                                },
+                                centerPoint: {
+                                    type: 'point',
+                                    xValue: avgOffline,
+                                    yValue: avgCarry,
+                                    backgroundColor: '#ffffff',
+                                    radius: 4
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: '左右偏差 Offline (YDS)', color: '#8a94a6' },
+                            min: -xRange,
+                            max: xRange,
+                            grid: { color: '#2d3548' },
+                            ticks: {
+                                color: '#8a94a6',
+                                callback: function(value) {
+                                    if (value === 0) return 'Target';
+                                    return value > 0 ? 'R' + value : 'L' + Math.abs(value);
+                                }
+                            }
+                        },
+                        y: {
+                            title: { display: true, text: '落点距离 Carry (YDS)', color: '#8a94a6' },
+                            min: yMin,
+                            max: yMax,
+                            grid: { color: '#2d3548' },
+                            ticks: { color: '#8a94a6' }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
